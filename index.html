@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Novaseek 登入/註冊</title>
+<link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500&display=swap" rel="stylesheet">
+<style>
+body { font-family:'Roboto',sans-serif; background:#e8f0fe; display:flex; justify-content:center; align-items:center; height:100vh; margin:0; }
+.card { background:#fff; display:flex; flex-direction:row; width:900px; height:400px; border-radius:20px; box-shadow:0 6px 25px rgba(0,0,0,0.15); overflow:hidden; }
+.left { flex:1; padding:30px 40px; text-align:left; display:flex; flex-direction:column; justify-content:flex-start; border-right:1px solid #e0e0e0; }
+.left .logo { font-size:32px; font-weight:500; color:#1a73e8; margin-bottom:10px; }
+.left p { font-size:15px; color:#5f6368; }
+.right { flex:1.5; padding:50px; display:flex; flex-direction:column; justify-content:flex-start; position:relative; }
+h1 { font-size:24px; font-weight:400; margin:0 0 10px; }
+p { font-size:14px; color:#5f6368; margin-bottom:20px; }
+.input-field { width:100%; padding:12px; margin:10px 0 20px; border:1px solid #dadce0; border-radius:12px; font-size:16px; }
+.actions { display:flex; flex-wrap: wrap; align-items:center; margin-top:10px; }
+.next-btn { position:absolute; bottom:20px; right:20px; }
+.btn { background:#1a73e8; color:white; border:none; border-radius:12px; padding:12px 28px; font-size:14px; cursor:pointer; font-weight:500; transition:0.3s; margin:5px; }
+.btn:hover { background:#1558b0; }
+.link { font-size:14px; color:#1a73e8; text-decoration:none; margin:5px; cursor:pointer; }
+.link:hover { text-decoration:underline; }
+.error { color:red; margin-bottom:10px; font-size:14px; }
+</style>
+</head>
+<body>
+<div class="card">
+  <div class="left">
+    <div class="logo">Novaseek</div>
+    <p>用新的程式打造新的未來</p>
+  </div>
+  <div class="right">
+    <h1 id="form-title">登入</h1>
+    <p id="form-desc">請輸入您的帳號</p>
+    <div id="error-msg" class="error"></div>
+
+    <!-- 第一步：帳號輸入 -->
+    <form id="step1-form">
+      <input type="text" id="account" class="input-field" placeholder="電子郵件或電話號碼" required>
+      <div class="actions">
+        <button type="button" id="register-btn" class="btn">建立帳戶</button>
+      </div>
+      <div class="actions">
+        <span id="forgot-password" class="link">忘記密碼</span>
+        <span id="forgot-email" class="link">忘記電子郵件地址？</span>
+      </div>
+      <button type="submit" id="login-btn" class="btn next-btn">下一步</button>
+    </form>
+
+    <!-- 第二步：密碼 + 驗證碼 -->
+    <form id="step2-form" style="display:none;">
+      <input type="password" id="password" class="input-field" placeholder="密碼" required>
+      <button type="button" id="send-code-btn" class="btn" style="display:none;">發送驗證碼</button>
+      <input type="text" id="verification" class="input-field" placeholder="驗證碼" style="display:none;">
+      <div id="recaptcha-container"></div>
+      <div class="actions">
+        <a href="#" id="back-btn" class="link">返回</a>
+        <button type="submit" class="btn" id="step2-submit">登入</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<script src="https://www.gstatic.com/firebasejs/9.22.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.22.2/firebase-auth-compat.js"></script>
+<script>
+const firebaseConfig = {
+  apiKey: "AIzaSyA7K4x1Di_xUaVt7MF08LfumJxc10dqa3c",
+  authDomain: "sample-firebase-ai-app-df21b.firebaseapp.com",
+  projectId: "sample-firebase-ai-app-df21b",
+  storageBucket: "sample-firebase-ai-app-df21b.firebasestorage.app",
+  messagingSenderId: "762970139210",
+  appId: "1:762970139210:web:149e9ab5e9593a484cd4b3"
+};
+firebase.initializeApp(firebaseConfig);
+const auth = firebase.auth();
+
+const step1Form = document.getElementById('step1-form');
+const step2Form = document.getElementById('step2-form');
+const accountInput = document.getElementById('account');
+const passwordInput = document.getElementById('password');
+const verificationInput = document.getElementById('verification');
+const sendCodeBtn = document.getElementById('send-code-btn');
+const errorMsg = document.getElementById('error-msg');
+const backBtn = document.getElementById('back-btn');
+const step2Submit = document.getElementById('step2-submit');
+
+let currentAccount = '';
+let isRegister = false;
+let confirmationResult = null;
+
+// 顯示第二步
+function showStep2(){
+  step1Form.style.display="none";
+  step2Form.style.display="block";
+  passwordInput.value="";
+  verificationInput.value="";
+  errorMsg.textContent="";
+  sendCodeBtn.style.display=isRegister ? 'inline-block':'none';
+  verificationInput.style.display='none';
+  step2Submit.textContent=isRegister ? '建立帳戶' : '登入';
+}
+
+// 登入
+document.getElementById('login-btn').addEventListener('click',(e)=>{
+  e.preventDefault();
+  currentAccount = accountInput.value.trim();
+  if(!currentAccount){ errorMsg.textContent="請輸入帳號"; return; }
+  isRegister=false;
+  showStep2();
+});
+
+// 建立帳戶
+document.getElementById('register-btn').addEventListener('click',(e)=>{
+  e.preventDefault();
+  currentAccount = accountInput.value.trim();
+  if(!currentAccount){ errorMsg.textContent="請輸入帳號"; return; }
+  isRegister=true;
+  showStep2();
+  sendCodeBtn.style.display='inline-block';
+});
+
+// 返回
+backBtn.addEventListener('click',(e)=>{
+  e.preventDefault();
+  step2Form.style.display="none";
+  step1Form.style.display="block";
+  passwordInput.value="";
+  verificationInput.value="";
+  errorMsg.textContent="";
+  sendCodeBtn.style.display='none';
+  verificationInput.style.display='none';
+});
+
+// 發送驗證碼（Email 或電話）
+sendCodeBtn.addEventListener('click', async ()=>{
+  errorMsg.textContent="";
+  if(currentAccount.includes("@")){
+    try{
+      const emailCode = Math.floor(100000 + Math.random() * 900000).toString();
+      sessionStorage.setItem("emailVerificationCode", emailCode);
+
+      const user = await auth.createUserWithEmailAndPassword(currentAccount, "TempPass123!");
+      await user.user.sendEmailVerification();
+
+      alert(`驗證碼已寄送到 ${currentAccount}，請輸入驗證碼完成註冊。`);
+      verificationInput.style.display='block';
+      sendCodeBtn.style.display='none';
+      await auth.signOut();
+    } catch(err){
+      if(err.code === "auth/email-already-in-use") errorMsg.textContent="帳號已存在";
+      else errorMsg.textContent = err.message;
+    }
+  } else {
+    try {
+      window.recaptchaVerifier = new firebase.auth.RecaptchaVerifier('recaptcha-container', {size: 'invisible'});
+      confirmationResult = await auth.signInWithPhoneNumber(currentAccount, window.recaptchaVerifier);
+      verificationInput.style.display='block';
+      alert("簡訊驗證碼已發送 (測試號碼可直接使用 Firebase Console 設定的驗證碼)");
+    } catch(err){ errorMsg.textContent=err.message; }
+  }
+});
+
+// 第二步提交
+step2Form.addEventListener('submit', async (e)=>{
+  e.preventDefault();
+  const password = passwordInput.value.trim();
+  const code = verificationInput.value.trim();
+  if(!password){ errorMsg.textContent="請輸入密碼"; return; }
+  if(isRegister && !currentAccount.includes("@") && !code){ errorMsg.textContent="請輸入驗證碼"; return; }
+
+  errorMsg.textContent="";
+  try{
+    if(isRegister){
+      if(currentAccount.includes("@")){
+        const savedCode = sessionStorage.getItem("emailVerificationCode");
+        if(code !== savedCode){ errorMsg.textContent="驗證碼錯誤"; return; }
+
+        const userCredential = await auth.createUserWithEmailAndPassword(currentAccount,password);
+        await userCredential.user.sendEmailVerification();
+        alert("Email 註冊成功！請確認驗證信");
+        window.location.href="https://novaseek.org";
+      } else {
+        await confirmationResult.confirm(code);
+        alert("電話註冊完成！");
+        window.location.href="https://novaseek.org";
+      }
+    } else {
+      await auth.signInWithEmailAndPassword(currentAccount,password);
+      alert("登入成功！");
+      window.location.href="https://novaseek.org";
+    }
+  } catch(err){
+    if(err.code === "auth/user-not-found") errorMsg.textContent="帳號不存在";
+    else if(err.code === "auth/wrong-password") errorMsg.textContent="密碼錯誤";
+    else if(err.code === "auth/email-already-in-use") errorMsg.textContent="帳號已存在";
+    else errorMsg.textContent = err.message;
+  }
+});
+</script>
+</body>
+</html>
